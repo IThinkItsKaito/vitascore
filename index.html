@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VitaScore – Avaliação de Saúde</title>
+
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #2ecc71;
+      --secondary: #27ae60;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #2c3e50;
+      --muted: #7f8c8d;
+    }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      margin: 0;
+      color: var(--text);
+    }
+
+    header {
+      background: linear-gradient(135deg, #2ecc71, #27ae60);
+      color: white;
+      padding: 30px 20px;
+      text-align: center;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 40px auto;
+      background: var(--card);
+      padding: 35px;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 26px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      color: #34495e;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 14px 14px;
+      height: 48px;
+      border-radius: 10px;
+      border: 1px solid #dcdcdc;
+      font-size: 14px;
+      box-sizing: border-box;
+      background: #fff;
+    }
+
+    button {
+      margin-top: 30px;
+      padding: 16px;
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      border: none;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: var(--secondary);
+    }
+
+    .result {
+      margin-top: 40px;
+      padding: 25px;
+      border-radius: 12px;
+      background: #ecfdf3;
+      display: none;
+    }
+
+    .result h3 {
+      margin-top: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: white;
+      font-size: 13px;
+      margin-bottom: 15px;
+    }
+
+    .pdf-btn {
+      background: #34495e;
+      margin-top: 15px;
+    }
+
+    .warning {
+      margin-top: 25px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>VitaScore</h1>
+  <p>Avaliação inteligente de saúde e alimentação personalizada</p>
+</header>
+
+<main>
+  <h2>Dados pessoais</h2>
+
+  <div class="grid">
+    <div>
+      <label>Idade</label>
+      <input type="number" id="idade" />
+    </div>
+    <div>
+      <label>Altura (m)</label>
+      <input type="number" step="0.01" id="altura" />
+    </div>
+    <div>
+      <label>Peso (kg)</label>
+      <input type="number" step="0.1" id="peso" />
+    </div>
+    <div>
+      <label>Região do Brasil</label>
+      <select id="regiao">
+        <option value="sudeste">Sudeste</option>
+        <option value="sul">Sul</option>
+        <option value="nordeste">Nordeste</option>
+        <option value="norte">Norte</option>
+        <option value="centro-oeste">Centro-Oeste</option>
+      </select>
+    </div>
+    <div>
+      <label>Nível de atividade física</label>
+      <select id="atividade">
+        <option value="0">Sedentário</option>
+        <option value="10">Leve</option>
+        <option value="20">Moderado</option>
+        <option value="30">Intenso</option>
+      </select>
+    </div>
+    <div>
+      <label>Horas de sono</label>
+      <input type="number" id="sono" />
+    </div>
+    <div>
+      <label>Copos de água / dia</label>
+      <input type="number" id="agua" />
+    </div>
+  </div>
+
+  <button onclick="avaliarSaude()">Gerar avaliação</button>
+
+  <div class="result" id="resultado"></div>
+
+  <button class="pdf-btn" id="btnPdf" onclick="gerarPDF()" style="display:none">📄 Gerar PDF da Avaliação</button>
+
+  <div class="warning">Este sistema é educativo e não substitui acompanhamento médico ou nutricional.</div>
+</main>
+
+<script>
+  let textoFinal = '';
+
+  function alimentosPorRegiao(regiao) {
+    const base = {
+      sudeste: ['arroz', 'feijão', 'frango', 'banana', 'alface', 'ovo'],
+      sul: ['arroz', 'feijão', 'carne bovina', 'maçã', 'batata-doce'],
+      nordeste: ['arroz', 'feijão', 'peixe', 'macaxeira', 'banana-da-terra'],
+      norte: ['peixe', 'açaí', 'arroz', 'banana', 'mandioca'],
+      'centro-oeste': ['arroz', 'feijão', 'frango', 'milho', 'abóbora']
+    };
+    return base[regiao];
+  }
+
+  function avaliarSaude() {
+    const idade = Number(idadeEl.value);
+    const altura = Number(alturaEl.value);
+    const peso = Number(pesoEl.value);
+    const sono = Number(sonoEl.value);
+    const agua = Number(aguaEl.value);
+    const atividade = Number(atividadeEl.value);
+    const regiao = regiaoEl.value;
+
+    if (!idade || !altura || !peso || !sono || !agua) {
+      alert('Preencha todos os campos');
+      return;
+    }
+
+    const imc = peso / (altura * altura);
+    let score = 0;
+    if (imc >= 18.5 && imc <= 24.9) score += 30;
+    if (sono >= 7) score += 20;
+    if (agua >= 6) score += 15;
+    score += atividade;
+
+    if (score > 100) score = 100;
+
+    let status = score >= 80 ? 'Excelente' : score >= 60 ? 'Bom' : 'Precisa melhorar';
+
+    const alimentos = alimentosPorRegiao(regiao);
+
+    textoFinal = `Avaliação de Saúde – VitaScore\n\n` +
+      `Idade: ${idade} anos\nIMC: ${imc.toFixed(1)}\nScore: ${score}/100 (${status})\n\n` +
+      `Orientação alimentar personalizada para sua região:\n` +
+      `Inclua diariamente alimentos como ${alimentos.join(', ')}.\n\n` +
+      `Rotina sugerida:\n` +
+      `Manhã: fruta + ovo ou iogurte\n` +
+      `Almoço: arroz, feijão, proteína local e legumes\n` +
+      `Tarde: fruta ou castanhas\n` +
+      `Noite: refeição leve com proteína e legumes`;
+
+    resultado.innerHTML = `
+      <span class="badge">Score ${score}/100</span>
+      <h3>Status: ${status}</h3>
+      <p><strong>IMC:</strong> ${imc.toFixed(1)}</p>
+      <p><strong>Alimentos recomendados (${regiao}):</strong> ${alimentos.join(', ')}</p>
+      <p><strong>Resumo da rotina:</strong> manhã, almoço, lanche e noite bem distribuídos.</p>
+    `;
+
+    resultado.style.display = 'block';
+    document.getElementById('btnPdf').style.display = 'block';
+  }
+
+  function gerarPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    doc.setFont('Helvetica');
+    doc.setFontSize(12);
+    doc.text(textoFinal, 10, 20);
+    doc.save('VitaScore_Avaliacao.pdf');
+  }
+
+  const idadeEl = document.getElementById('idade');
+  const alturaEl = document.getElementById('altura');
+  const pesoEl = document.getElementById('peso');
+  const sonoEl = document.getElementById('sono');
+  const aguaEl = document.getElementById('agua');
+  const atividadeEl = document.getElementById('atividade');
+  const regiaoEl = document.getElementById('regiao');
+  const resultado = document.getElementById('resultado');
+</script>
+
+</body>
+</html>
